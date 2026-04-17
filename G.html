@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Flappy Master Fixed</title>
+  <style>
+    body { margin:0; overflow:hidden; font-family:sans-serif; }
+    canvas { display:block; background:skyblue; }
+
+    #ui {
+      position:absolute;
+      width:100%;
+      text-align:center;
+      top:25%;
+      color:white;
+    }
+
+    button {
+      padding:12px 20px;
+      margin:8px;
+      border:none;
+      border-radius:10px;
+      background:#ffcc00;
+      font-weight:bold;
+      cursor:pointer;
+    }
+  </style>
+</head>
+<body>
+
+<canvas id="gameCanvas"></canvas>
+<div id="ui"></div>
+
+<script>
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+const ui = document.getElementById("ui");
+
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+// ===== GAME STATE =====
+let state = "loading";
+
+// ===== STORAGE =====
+let coins = parseInt(localStorage.getItem("coins")) || 0;
+let unlocked = JSON.parse(localStorage.getItem("unlocked")) || { bird1:true };
+let currentChar = localStorage.getItem("currentChar") || "bird1";
+
+// ===== BIRDS =====
+const birds = {
+  bird1:"https://img.icons8.com/emoji/96/bird-emoji.png",
+  bird2:"https://img.icons8.com/color/96/parrot.png",
+  bird3:"https://img.icons8.com/color/96/dove.png",
+  bird4:"https://img.icons8.com/color/96/eagle.png",
+  bird5:"https://img.icons8.com/color/96/owl.png",
+  bird6:"https://img.icons8.com/color/96/chicken.png",
+  bird7:"https://img.icons8.com/color/96/penguin.png",
+  bird8:"https://img.icons8.com/color/96/duck.png",
+  bird9:"https://img.icons8.com/color/96/swan.png",
+  bird10:"https://img.icons8.com/color/96/flamingo.png"
+};
+
+// ===== LOAD IMAGES =====
+const birdImages = {};
+let loaded = 0;
+let total = Object.keys(birds).length;
+
+for(let key in birds){
+  let img = new Image();
+  img.src = birds[key];
+
+  img.onload = () => {
+    loaded++;
+    if(loaded === total){
+      state = "start";
+      showStart();
+    }
+  };
+
+  birdImages[key] = img;
+}
+
+// ===== PLAYER =====
+let bird;
+function resetBird(){
+  bird = { x:120, y:canvas.height/2, size:50, velocity:0 };
+}
+
+// ===== GAME VAR =====
+let pipes=[], gap=260, speed=3, score=0, frame=0;
+const gravity=0.5, lift=-9;
+
+// ===== UI =====
+function showStart(){
+  ui.innerHTML=`
+    <h1>🐦 Flappy Master</h1>
+    <p>Coins: ${coins}</p>
+    <button onclick="startGame()">Start</button>
+  `;
+}
+
+function showGameOver(){
+  state="over";
+  let earned = Math.floor(score/2);
+  coins += earned;
+  localStorage.setItem("coins",coins);
+
+  ui.innerHTML=`
+    <h1>Game Over</h1>
+    <p>Score: ${score}</p>
+    <button onclick="startGame()">Restart</button>
+  `;
+}
+
+// ===== START =====
+function startGame(){
+  state="playing";
+  ui.innerHTML="";
+  pipes=[];
+  score=0;
+  speed=3;
+  frame=0;
+  resetBird();
+}
+
+// ===== DRAW =====
+function drawBird(){
+  let img = birdImages[currentChar];
+  ctx.drawImage(img, bird.x, bird.y, bird.size, bird.size);
+}
+
+function drawPipes(){
+  if(frame%100===0){
+    let top=Math.random()*(canvas.height-300)+50;
+    pipes.push({x:canvas.width,top:top,bottom:top+260});
+  }
+
+  pipes.forEach((p,i)=>{
+    p.x -= speed;
+
+    ctx.fillStyle="green";
+    ctx.fillRect(p.x,0,70,p.top);
+    ctx.fillRect(p.x,p.bottom,70,canvas.height);
+
+    if(
+      bird.x+bird.size>p.x &&
+      bird.x<p.x+70 &&
+      (bird.y<p.top || bird.y+bird.size>p.bottom)
+    ){
+      showGameOver();
+    }
+
+    if(p.x<bird.x && !p.passed){
+      p.passed=true;
+      score++;
+    }
+
+    if(p.x<-70) pipes.splice(i,1);
+  });
+}
+
+function drawHUD(){
+  ctx.fillStyle="black";
+  ctx.fillText("Score: "+score,20,40);
+}
+
+// ===== LOOP =====
+function loop(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  if(state==="loading"){
+    ctx.fillStyle="black";
+    ctx.font="30px Arial";
+    ctx.fillText("Loading...",canvas.width/2-80,canvas.height/2);
+  }
+
+  if(state==="playing"){
+    bird.velocity+=gravity;
+    bird.y+=bird.velocity;
+
+    drawBird();
+    drawPipes();
+    drawHUD();
+
+    if(bird.y>canvas.height || bird.y<0){
+      showGameOver();
+    }
+
+    frame++;
+  }
+
+  requestAnimationFrame(loop);
+}
+
+function flap(){
+  if(state==="playing") bird.velocity=lift;
+}
+
+document.addEventListener("keydown",e=>{
+  if(e.code==="Space") flap();
+});
+document.addEventListener("touchstart",flap);
+
+// INIT
+resetBird();
+loop();
+</script>
+
+</body>
+</html>
